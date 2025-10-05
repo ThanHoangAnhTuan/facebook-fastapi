@@ -1,0 +1,87 @@
+# .pre-commit-config.yaml
+repos:
+  # 1. Import sorting với isort (chạy đầu tiên)
+  - repo: https://github.com/pycqa/isort
+    rev: 6.0.1
+    hooks:
+      - id: isort
+        name: isort (python)
+        args:
+          - "--profile=black"
+          - "--multi-line=3"
+          - "--trailing-comma"
+          - "--force-grid-wrap=0"
+          - "--combine-as"
+          - "--line-length=88"
+          - "--skip-gitignore"
+        files: '^(core|services)/.*\.py$'
+        exclude: '^(infrastructure|docs|scripts|tests)/'
+
+  # 2. Code formatting với Black (chạy sau isort)
+  - repo: https://github.com/psf/black
+    rev: 25.1.0
+    hooks:
+      - id: black
+        name: black
+        language: python
+        args:
+          - "--line-length=88"
+          - "--target-version=py311"
+          - "--skip-string-normalization"
+        files: '^(core|services)/.*\.py$'
+        exclude: '^(infrastructure|docs|scripts|tests)/'
+
+  # 3. Linting với Ruff (chạy sau Black)
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.12.11
+    hooks:
+      - id: ruff
+        name: ruff-linter
+        args:
+          - "--fix"
+          - "--exit-non-zero-on-fix"
+          - "--config=pyproject.toml"
+        files: '^(core|services)/.*\.py$'
+        exclude: '^(infrastructure|docs|scripts|tests)/'
+
+  # 4. Type checking với MyPy (chạy cuối cùng)
+  # - repo: https://github.com/pre-commit/mirrors-mypy
+  #   rev: v1.17.1
+  #   hooks:
+  #     - id: mypy
+  #       name: mypy
+  #       language: python
+  #       args:
+  #         - "--config-file=pyproject.toml"
+  #         - "--show-error-codes"
+  #         - "--pretty"
+  #         - "--no-error-summary"
+  #         - "--strict"
+  #         - "--ignore-missing-imports"
+  #       files: '^(core|services)/.*\.py$'
+  #       exclude: '^(infrastructure|docs|scripts|tests)/'
+  #       additional_dependencies:
+  #         - types-requests
+  #         - types-redis
+  #         - types-PyYAML
+  #         - pydantic>=2.11.7
+  #         - fastapi>=0.116.1
+  #         - motor
+
+  # 5. General code quality
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        files: '^(core|services)/.*\.(py|yml|yaml|json|md)$'
+      - id: end-of-file-fixer
+        files: '^(core|services)/.*\.(py|yml|yaml|json)$'
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ['--maxkb=1000']
+      - id: debug-statements
+        files: '^(core|services)/.*\.py$'
+      - id: name-tests-test
+        files: '^tests/.*\.py$'
