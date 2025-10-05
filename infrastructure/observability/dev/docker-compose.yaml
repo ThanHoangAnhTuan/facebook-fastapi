@@ -1,0 +1,154 @@
+services:
+  # ===========================================
+  # OPENTELEMETRY COLLECTOR
+  # ===========================================
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.136.0
+    container_name: otel-collector
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./otel-collector/otel-collector-config.yaml:/etc/otel-collector-config.yaml
+    ports:
+      - 4317:4317   # OTLP gRPC (FastAPI gửi logs vào đây)
+      - 4318:4318   # OTLP HTTP (alternative)
+      - 13133:13133 # Health check
+      - 1888:1888   # pprof
+      - 55679:55679 # zpages
+      - 8889:8889   # Prometheus metrics
+    networks:
+      - observability
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      jaeger:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ===========================================
+  # ELASTICSEARCH
+  # ===========================================
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.4
+    container_name: elasticsearch
+    environment:
+      - discovery.type=single-node
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - xpack.security.enabled=false
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    networks:
+      - observability
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ===========================================
+  # KIBANA
+  # ===========================================
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.19.4
+    container_name: kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    networks:
+      - observability
+    restart: unless-stopped
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  # ===========================================
+  # PROMETHEUS
+  # ===========================================
+  prometheus:
+    image: prom/prometheus:v3.6.0
+    container_name: prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yaml' # Sử dụng config custom
+      - '--storage.tsdb.path=/prometheus' # Nơi lưu trữ dữ liệu
+      - '--web.enable-lifecycle'  # Cho phép reload config qua API
+    volumes:
+      - ./prometheus/prometheus.yaml:/etc/prometheus/prometheus.yaml
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+    networks:
+      - observability
+    restart: unless-stopped
+    depends_on:
+      - otel-collector
+
+  # ===========================================
+  # GRAFANA
+  # ===========================================
+  grafana:
+    image: grafana/grafana:12.2.0
+    container_name: grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning
+    ports:
+      - "3000:3000"
+    networks:
+      - observability
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+  
+
+  # ===========================================
+  # JAEGER
+  # ===========================================
+  jaeger:
+    image: jaegertracing/all-in-one:1.74.0
+    container_name: jaeger
+    environment:
+      # Collector endpoints
+      - COLLECTOR_OTLP_ENABLED=true  # Bật OTLP receiver
+      # Storage (mặc định dùng in-memory)
+      - SPAN_STORAGE_TYPE=elasticsearch
+      - ES_SERVER_URLS=http://elasticsearch:9200
+      - ES_INDEX_PREFIX=jaeger
+    ports:
+      - "16686:16686"  # Web UI
+    networks:
+      - observability
+    restart: unless-stopped
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:16686/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+# Thêm vào phần volumes:
+volumes:
+  elasticsearch_data:
+    driver: local
+    name: elasticsearch_data
+  prometheus_data:
+    driver: local
+    name: prometheus_data
+  grafana_data:
+    driver: local
+    name: grafana_data
+
+networks:
+  observability:
+    driver: bridge
+    name: observability

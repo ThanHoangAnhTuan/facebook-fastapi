@@ -1,0 +1,78 @@
+receivers:
+  # Nhận logs từ FastAPI
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  # Gom logs lại trước khi gửi
+  batch:
+    timeout: 10s                # Mỗi 10s gửi một lần
+    send_batch_size: 1024       # Hoặc mỗi 1024 logs gửi một lần
+  
+  # Giới hạn memory
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    spike_limit_mib: 128
+  
+exporters:
+  # Export logs vào Elasticsearch
+  elasticsearch:
+    endpoints: ["http://elasticsearch:9200"]
+    logs_index: facebook-clone-logs
+    
+    mapping:
+      mode: ecs  # Sử dụng Elastic Common Schema (ECS)
+    
+  # ===== METRICS =====
+  prometheus:
+    endpoint: "0.0.0.0:8889"
+    namespace: facebook_clone
+    const_labels:
+      env: development
+  
+  # ===== TRACES =====
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+    retry_on_failure:
+      enabled: true
+      initial_interval: 5s
+      max_interval: 30s
+      max_elapsed_time: 300s
+  
+  # Debug: In logs ra console
+  debug:
+    verbosity: detailed
+
+extensions:
+  # Health check endpoint
+  health_check:
+    endpoint: 0.0.0.0:13133
+  pprof:
+    endpoint: 0.0.0.0:1888
+  zpages:
+    endpoint: 0.0.0.0:55679
+
+service:
+  extensions: [health_check, pprof, zpages]
+  
+  pipelines:
+    # Pipeline duy nhất: LOGS
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [elasticsearch, debug]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus, debug]
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp/jaeger, debug]
