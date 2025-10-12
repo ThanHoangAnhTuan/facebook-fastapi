@@ -1,7 +1,6 @@
 from .datetime import get_current_timestamp, get_current_utc_datetime
 from .get_error_message import parse_error_code
 from .logger import setup_logging
-from .metrics import *
 from .opentelemetry import instrument_fastapi, setup_opentelemetry
 
 __all__ = [

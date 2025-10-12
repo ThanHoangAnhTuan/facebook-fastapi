@@ -1,146 +1,201 @@
-# Facebook Clone - Microservices Architecture
+# CLAUDE.md
 
-## Overview
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-FastAPI-based Facebook clone with microservices architecture for billion-user scale.
+## Project Overview
 
-## Tech Stack
+FastAPI-based Facebook clone with microservices architecture designed for billion-user scale.
 
-**Core**: FastAPI, MongoDB (Motor/uMongo), Redis, Kafka (FastStream)
-**Background**: TaskIQ, RabbitMQ, Redis
-**Observability**: OpenTelemetry, Elasticsearch, Prometheus, Jaeger
-**Quality**: Black, isort, Ruff, mypy, pre-commit
-**Config**: Poetry, Pydantic v2
-**Deploy**: Docker, Kubernetes, CI/CD
+**Tech Stack**: FastAPI, MongoDB (Motor/uMongo), Redis, Kafka (FastStream), TaskIQ, RabbitMQ, OpenTelemetry, Elasticsearch, Prometheus, Jaeger, Poetry, Pydantic v2
 
-## Structure
+**Python Version**: 3.11
 
-```
-facebook-clone/
-├── core/                    # Shared components
-│   ├── config/             # DB, Redis, Kafka, TaskIQ configs
-│   ├── exceptions/         # ApiException
-│   ├── responses/          # ApiResponse
-│   ├── models/             # Base models
-│   └── utils/              # Common utilities
-├── services/               # Microservices
-│   ├── api_gateway/        # Request routing
-│   ├── auth_service/       # Authentication
-│   ├── user_service/       # User profiles
-│   ├── post_service/       # Posts
-│   ├── comment_service/    # Comments
-│   ├── reaction_service/   # Likes/reactions
-│   ├── friend_service/     # Social connections
-│   ├── chat_service/       # Messaging
-│   ├── media_service/      # File uploads
-│   ├── notification_service/ # Alerts
-│   ├── feed_service/       # News feeds
-│   └── search_service/     # Search
-└── infrastructure/         # Docker, K8s, CI/CD
+## Development Commands
+
+### Setup
+```bash
+# Install dependencies (from root or service directory)
+poetry install
+
+# Install pre-commit hooks
+poetry run pre-commit install
 ```
 
-**Service Template**: FastAPI app with models/, schemas/, routers/, tasks/
+### Running Services
+Each service has a `run_dev.py` file for local development:
+```bash
+# Run a specific service (from service directory)
+python run_dev.py
 
-## Services (IDs 00-13)
+# Example: Run auth service
+cd services/auth_service
+python run_dev.py
+```
 
-| ID | Service | Domain | Routes |
-|----|---------|--------|---------|
-| 02 | API Gateway | Infrastructure | Request routing, auth, rate limiting |
-| 03 | Auth | Security | `/auth/*` - Login, JWT, MFA, OAuth |
-| 04 | User | Identity | `/users/*` - Profiles, settings, privacy |
-| 05 | Post | Content | `/posts/*` - CRUD, drafts, sharing |
-| 06 | Comment | Interaction | `/comments/*` - Threading, moderation |
-| 07 | Reaction | Engagement | `/reactions/*` - Likes, emotions |
-| 08 | Friend | Social | `/friends/*` - Connections, blocking |
-| 09 | Chat | Communication | `/chat/*` - Messaging, groups |
-| 10 | Media | Files | `/media/*` - Upload, processing, CDN |
-| 11 | Notification | Alerts | `/notifications/*` - Push, email, SMS |
-| 12 | Feed | Discovery | `/feed/*` - Personalized feeds |
-| 13 | Search | Discovery | `/search/*` - Global search |
+### Code Quality
+```bash
+# Format code (isort + black)
+poetry run isort core/ services/
+poetry run black core/ services/
 
-**Dependencies**: Auth → all services, User → most services, Media → Post/Chat/User
+# Lint code
+poetry run ruff check core/ services/ --fix
 
-## Key Services Detail
+# Type check
+poetry run mypy core/ services/
 
-### Search Service (ID: 13)
+# Run pre-commit on all files
+poetry run pre-commit run --all-files
+```
 
-**Features**: Universal search, semantic/fuzzy/boolean matching, real-time indexing
-**APIs**: `/search`, `/search/users`, `/search/posts`, `/search/hashtags`
-**Models**: SearchIndex, SearchQuery, SearchResult, SearchAnalytics
+### Testing
+```bash
+# Run all tests with coverage
+poetry run pytest
 
-### Auth Service (ID: 03)
+# Run specific test markers
+poetry run pytest -m unit
+poetry run pytest -m integration
+poetry run pytest -m slow
 
-**Features**: JWT, OAuth, MFA, sessions, RBAC
-**APIs**: `/auth/login`, `/auth/register`, `/oauth/{provider}`, `/sessions`
-**Security**: Brute force protection, device recognition, password policies
-**Models**: User, Role, Permission, Session, Token, OAuthAccount
+# Run tests in parallel
+poetry run pytest -n auto
+```
 
-### Chat Service (ID: 09)
+### Observability Stack
+```bash
+# Start observability infrastructure
+cd infrastructure/observability/dev
+docker-compose up -d
 
-**Features**: Real-time messaging, WebSocket, E2E encryption, groups, attachments
-**APIs**: `/conversations`, `/messages`, `/chat/ws`
-**Security**: AES-256, perfect forward secrecy, message deletion
-**Models**: ChatConversation, ChatMessage, ChatParticipant, ChatAttachment
+# Access dashboards
+# - Jaeger UI: http://localhost:16686
+# - Kibana: http://localhost:5601
+# - Prometheus: http://localhost:9090
+# - Grafana: http://localhost:3000 (admin/admin)
 
-## Additional Services
-
-### Post Service (ID: 05)
-
-**Features**: CRUD, drafts, media integration, hashtags, sharing, moderation
-**APIs**: `/posts`, `/posts/drafts`, `/posts/{id}/share`
-**Models**: Post, Comment, Media, Mention, Tag
-
-### User Service (ID: 04)
-
-**Features**: Profiles, settings, privacy controls, verification, analytics
-**APIs**: `/users`, `/users/{id}/profile`, `/users/{id}/settings`
-**Models**: User, Profile, Settings, Privacy, Block
-
-### Other Services
-
-- **Comment (06)**: Threading, moderation, mentions, media attachments
-- **Reaction (07)**: Likes, emotions, engagement tracking
-- **Friend (08)**: Requests, following, AI suggestions, blocking
-- **Media (10)**: Upload, processing, CDN, thumbnails
-- **Notification (11)**: Multi-channel (push/email/SMS/WebSocket), templates
-- **Feed (12)**: Personalization, ML recommendations, trending
+# Stop observability stack
+docker-compose down
+```
 
 ## Architecture
 
-### Response Handling
+### Project Structure
+```
+facebook-clone/
+├── core/                    # Shared components across all services
+│   ├── config/             # OpenTelemetry, service configs
+│   ├── exceptions/         # ApiException (custom error handling)
+│   ├── responses/          # ApiResponse (standardized responses)
+│   ├── models/             # Base models
+│   ├── utils/              # Common utilities
+│   └── constant/           # Shared constants
+├── services/               # Microservices (each self-contained)
+│   └── {service_name}/
+│       ├── src/
+│       │   ├── main.py          # FastAPI app entry
+│       │   ├── settings/        # Service-specific settings
+│       │   ├── models/          # Database models
+│       │   ├── schemas/         # Pydantic schemas (request/response)
+│       │   ├── routers/         # API endpoints
+│       │   └── tasks/           # Background tasks (TaskIQ)
+│       ├── tests/
+│       ├── run_dev.py           # Dev server launcher
+│       └── pyproject.toml       # Service dependencies
+└── infrastructure/
+    └── observability/dev/       # Observability stack (docker-compose)
+```
 
-**ApiResponse**: Standardized success format, metadata inclusion
-**ApiException**: Error codes `[HTTP][ServiceID][ErrorSeq]` (e.g., `40103001`)
+### Service IDs and Error Codes
+Each service has a unique 2-digit ID used in error codes:
+- 02: API Gateway
+- 03: Auth Service
+- 04: User Service
+- 05: Post Service
+- 06: Comment Service
+- 07: Reaction Service
+- 08: Friend Service
+- 09: Chat Service
+- 10: Media Service
+- 11: Notification Service
+- 12: Feed Service
+- 13: Search Service
 
-### Performance
+**Error Code Format**: `[HTTP_CODE][SERVICE_ID][ERROR_SEQ]`
+- Example: `40103001` = 401 HTTP code, Service 03 (Auth), Error sequence 001
 
-**Latency**: <100ms API, <50ms DB, <5ms cache
-**Throughput**: 100K+ RPS, 1M+ concurrent users
-**Availability**: 99.9% uptime, <5min RTO, circuit breakers
+### Response Handling Patterns
 
-### Database
+**Success Response (ApiResponse)**:
+```python
+from core.responses import ApiResponse
 
-**MongoDB**: Master-slave replication, read/write separation, sharding by user_id
-**Indexing**: Primary (IDs), secondary (search), composite, text, TTL
-**Cache**: Redis multi-level caching
+return ApiResponse(
+    error_code=0,           # 0 for success
+    status_code=200,
+    message="Success message",
+    data={"key": "value"},
+    total=100,              # Optional: for pagination
+    page=1,                 # Optional: current page
+    per_page=20             # Optional: items per page
+)
+```
 
-### Design Patterns
+**Error Response (ApiException)**:
+```python
+from core.exceptions import ApiException
 
-**SOLID**, **DRY**, **KISS** principles
-**Patterns**: Factory, Observer, Strategy, Repository, Circuit Breaker
-**Architecture**: Clean Architecture, DDD, Event-Driven (Kafka), CQRS
+raise ApiException(
+    error_code=40103001,    # Format: [HTTP][ServiceID][Seq]
+    message="Authentication failed",
+    status_code=401,
+    details={"reason": "Invalid credentials"}
+)
+```
 
-### Implementation
+### Development Patterns
 
-**Code**: Type annotations, comprehensive docs, error handling
-**Config**: Environment-specific, centralized, secret management
-**Observability**: OpenTelemetry tracing, structured logging, metrics
-**Security**: JWT, rate limiting, input sanitization, HTTPS, encryption
+**Service Initialization**:
+Each service's `run_dev.py` modifies `sys.path` to allow importing `core` from parent directory:
+```python
+sys.path.append(str(current_path.parents[1]))
+```
 
-### CI/CD Pipeline
+**Code Quality Configuration**:
+- **Black**: Line length 88, skip string normalization, target Python 3.11
+- **isort**: Black-compatible profile, known first-party packages: `core`, `app`
+- **Ruff**: Linting with E, W, F, UP, C4, B, SIM, N, ERA, PL, RUF rules
+- **mypy**: Strict type checking enabled for core and services (excluding tests)
+- Files in `infrastructure/`, `docs/`, `scripts/` are excluded from linting
 
-1. Source (Git) → 2. Build → 3. Test (>90% coverage) → 4. Security scan → 5. Package (Docker) → 6. Deploy (K8s) → 7. Monitor
+**Testing Configuration**:
+- Coverage target: >90% for core and services
+- Test markers: `unit`, `integration`, `slow`
+- Coverage reports: terminal, HTML (htmlcov/), XML
 
-### Testing Strategy
+**Observability**:
+- OpenTelemetry integration via `core/config/opentelemetry.py`
+- Traces sent to Jaeger via OTLP (port 4317)
+- Metrics exported to Prometheus
+- Logs shipped to Elasticsearch via OTLP Collector
+- All services instrumented with OpenTelemetry FastAPI instrumentation
 
-Unit (business logic), Integration (service interaction), Load (performance), Security (vulnerability assessment)
+### Service Dependencies
+- **Auth Service** → All other services (authentication required)
+- **User Service** → Most services (user profile data)
+- **Media Service** → Post, Chat, User services (file handling)
+
+### Design Principles
+- **SOLID**, **DRY**, **KISS** principles
+- Clean Architecture with domain-driven design
+- Event-driven architecture using Kafka
+- CQRS pattern for read/write separation
+- Repository pattern for data access
+- Circuit breaker pattern for resilience
+
+### Performance Requirements
+- API latency: <100ms
+- Database latency: <50ms
+- Cache latency: <5ms
+- Throughput: 100K+ RPS
+- Availability: 99.9% uptime

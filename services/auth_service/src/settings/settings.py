@@ -1,13 +1,19 @@
 from pydantic import Field
 from pydantic_settings import SettingsConfigDict
 
-from core.config import BaseServiceSettings, OpenTelemetrySettings
+from core.config import (
+    BaseServiceSettings,
+    OpenTelemetrySettings,
+)
+
+from .database import DatabaseSettings
 
 
 class ServiceSettings(BaseServiceSettings):
-    """Service-specific settings for the API Gateway"""
+    """Service-specific settings for the Auth Service"""
 
     opentelemetry: OpenTelemetrySettings = Field(default_factory=OpenTelemetrySettings)
+    database: DatabaseSettings = Field(default_factory=DatabaseSettings)
 
     model_config = SettingsConfigDict(
         env_file_encoding="utf-8",
@@ -18,7 +24,4 @@ class ServiceSettings(BaseServiceSettings):
 
 # Global settings instance
 __env_file = ServiceSettings.get_env_file_path(ServiceSettings.get_selected_env())
-print(
-    f"🔧 Loading settings from: {__env_file if __env_file else 'default settings / environment variables'}"
-)
 settings = ServiceSettings(_env_file=__env_file)

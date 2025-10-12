@@ -1,25 +1,9 @@
 """
-Auth Service Models
+Models package for auth service.
+
+This package contains all database models for the authentication service.
 """
 
-from .oauth import OAuthAccount, OAuthProvider
-from .permission import Permission, PermissionType
-from .role import Role, RoleType
-from .session import SessionStatus, UserSession
-from .token import RefreshToken, TokenType
-from .user import User, UserStatus
+from .user import User
 
-__all__ = [
-    "OAuthAccount",
-    "OAuthProvider",
-    "Permission",
-    "PermissionType",
-    "RefreshToken",
-    "Role",
-    "RoleType",
-    "SessionStatus",
-    "TokenType",
-    "User",
-    "UserSession",
-    "UserStatus",
-]
+__all__ = ["User"]
