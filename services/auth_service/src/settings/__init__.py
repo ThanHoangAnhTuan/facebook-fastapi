@@ -1,3 +1,4 @@
+from .auth import AuthSettings
 from .database import (
     DatabaseManager,
     DatabaseSettings,
@@ -13,6 +14,7 @@ from .database import (
 from .settings import settings
 
 __all__ = [
+    "AuthSettings",
     "DatabaseManager",
     "DatabaseSettings",
     "close_database",

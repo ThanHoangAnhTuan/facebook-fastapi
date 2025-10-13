@@ -1,11 +1,19 @@
-"""
-Authentication schemas for request/response models.
-"""
-
 from .auth import (
+    LoginRequest,
+    LoginResponse,
     RegisterRequest,
     RegisterResponse,
+    TokenData,
     UserResponse,
 )
+from .jwt import TokenPayload
 
-__all__ = ["RegisterRequest", "RegisterResponse", "UserResponse"]
+__all__ = [
+    "LoginRequest",
+    "LoginResponse",
+    "RegisterRequest",
+    "RegisterResponse",
+    "TokenData",
+    "TokenPayload",
+    "UserResponse",
+]

@@ -1,10 +1,3 @@
-"""
-Database configuration settings for PostgreSQL.
-
-This module provides database connection settings using Pydantic Settings
-for configuration management with PostgreSQL support.
-"""
-
 from collections.abc import AsyncGenerator
 from typing import Optional
 

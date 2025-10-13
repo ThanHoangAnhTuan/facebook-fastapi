@@ -1,13 +1,5 @@
-"""
-Password hashing and verification service.
-
-This module provides secure password hashing and verification using
-passlib with bcrypt algorithm.
-"""
-
 from passlib.context import CryptContext
 
-# Configure password context with bcrypt
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 

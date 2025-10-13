@@ -6,6 +6,7 @@ from core.config import (
     OpenTelemetrySettings,
 )
 
+from .auth import AuthSettings
 from .database import DatabaseSettings
 
 
@@ -14,6 +15,7 @@ class ServiceSettings(BaseServiceSettings):
 
     opentelemetry: OpenTelemetrySettings = Field(default_factory=OpenTelemetrySettings)
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
+    auth: AuthSettings = Field(default_factory=AuthSettings)
 
     model_config = SettingsConfigDict(
         env_file_encoding="utf-8",
