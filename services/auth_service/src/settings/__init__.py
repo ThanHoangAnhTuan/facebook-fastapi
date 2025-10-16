@@ -11,12 +11,14 @@ from .database import (
     get_session_maker,
     init_database,
 )
+from .security import SecuritySettings
 from .settings import settings
 
 __all__ = [
     "AuthSettings",
     "DatabaseManager",
     "DatabaseSettings",
+    "SecuritySettings",
     "close_database",
     "create_db_tables",
     "drop_db_tables",

@@ -1,8 +1,10 @@
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from core.utils import get_current_utc_datetime
 from src.models import User
 
 
@@ -167,3 +169,89 @@ class UserRepository:
                 await self.session.rollback()
                 raise
         return False
+
+    # ==================== Failed Login Tracking Methods ====================
+
+    async def increment_failed_attempts(
+        self, user_id: UUID, locked_until: datetime | None = None
+    ) -> bool:
+        """Increment failed login attempts counter and optionally set lockout.
+
+        Args:
+            user_id (UUID): User's unique identifier.
+            locked_until (datetime | None): Lockout expiration time. None to not lock.
+
+        Returns:
+            bool: True if update successful, False if user not found.
+
+        Raises:
+            Exception: Database operation errors.
+        """
+        user = await self.get_user_by_id(user_id)
+        if not user:
+            return False
+
+        user.failed_attempts += 1
+        user.last_failed_login_at = get_current_utc_datetime()
+        if locked_until:
+            user.locked_until = locked_until
+
+        try:
+            await self.session.commit()
+            return True
+        except Exception:
+            await self.session.rollback()
+            raise
+
+    async def reset_failed_attempts(self, user_id: UUID) -> bool:
+        """Reset failed login attempts counter and clear lockout.
+
+        Args:
+            user_id (UUID): User's unique identifier.
+
+        Returns:
+            bool: True if update successful, False if user not found.
+
+        Raises:
+            Exception: Database operation errors.
+        """
+        user = await self.get_user_by_id(user_id)
+        if not user:
+            return False
+
+        user.failed_attempts = 0
+        user.locked_until = None
+
+        try:
+            await self.session.commit()
+            return True
+        except Exception:
+            await self.session.rollback()
+            raise
+
+    async def update_last_login(self, user_id: UUID, ip_address: str) -> bool:
+        """Update last login timestamp and IP address.
+
+        Args:
+            user_id (UUID): User's unique identifier.
+            ip_address (str): IP address of login request.
+
+        Returns:
+            bool: True if update successful, False if user not found.
+
+        Raises:
+            Exception: Database operation errors.
+        """
+        user = await self.get_user_by_id(user_id)
+        if not user:
+            return False
+
+        user.last_login_at = get_current_utc_datetime()
+        user.last_login_ip = ip_address
+
+        try:
+            await self.session.commit()
+            return True
+        except Exception:
+            await self.session.rollback()
+            raise

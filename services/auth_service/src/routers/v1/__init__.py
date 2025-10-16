@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from . import (
     auth,
+    health,
     oauth,
     password,
     permissions,
@@ -14,6 +15,7 @@ router_v1 = APIRouter(prefix="/api/v1")
 
 
 router_v1.include_router(auth.router)
+router_v1.include_router(health.router)
 router_v1.include_router(oauth.router)
 router_v1.include_router(password.router)
 router_v1.include_router(permissions.router)

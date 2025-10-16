@@ -19,6 +19,7 @@ from src.constants import (
     MIN_USERNAME_LENGTH,
     PASSWORD_DIGIT_PATTERN,
     PASSWORD_LOWERCASE_PATTERN,
+    PASSWORD_SPECIAL_CHAR_PATTERN,
     PASSWORD_UPPERCASE_PATTERN,
     USERNAME_PATTERN,
 )
@@ -53,8 +54,8 @@ class RegisterRequest(BaseModel):
         ...,
         min_length=MIN_PASSWORD_LENGTH,
         max_length=MAX_PASSWORD_LENGTH,
-        description=f"Password (min {MIN_PASSWORD_LENGTH} chars, max {MAX_PASSWORD_LENGTH} chars, uppercase, lowercase, number)",
-        examples=["SecurePass123"],
+        description=f"Password (min {MIN_PASSWORD_LENGTH} chars, max {MAX_PASSWORD_LENGTH} chars, uppercase, lowercase, number, special character)",
+        examples=["SecurePass123!"],
     )
 
     @field_validator("email")
@@ -123,6 +124,11 @@ class RegisterRequest(BaseModel):
         if not re.search(PASSWORD_DIGIT_PATTERN, v):
             raise ValueError("Password must contain at least one digit")
 
+        if not re.search(PASSWORD_SPECIAL_CHAR_PATTERN, v):
+            raise ValueError(
+                "Password must contain at least one special character (!@#$%^&*(),.?\":{}|<>)"
+            )
+
         return v
 
     class Config:
@@ -132,7 +138,7 @@ class RegisterRequest(BaseModel):
             "example": {
                 "email": "john.doe@example.com",
                 "username": "johndoe123",
-                "password": "SecurePass123",
+                "password": "SecurePass123!",
             }
         }
 
@@ -182,29 +188,27 @@ class UserResponse(BaseModel):
 class RegisterResponse(BaseModel):
     """Response schema returned after successful user registration.
 
-    Contains newly created user account information. This response indicates
-    the account was created successfully but may require email verification.
+    Returns minimal data following security best practices. The account requires
+    email verification before login. User should check their email for verification link.
 
     Attributes:
-        user: User data object containing account details.
+        user_id: Unique identifier for the newly created user account.
+        email: Email address where verification link was sent.
+        message: Instruction message for next steps.
     """
 
-    user: UserResponse = Field(..., description="Registered user data")
+    user_id: UUID = Field(..., description="Newly created user ID")
+    email: str = Field(..., description="Email address (verification link sent)")
+    message: str = Field(..., description="Next steps instruction message")
 
     class Config:
         """Pydantic model configuration."""
 
         json_schema_extra: ClassVar[dict] = {
             "example": {
-                "user": {
-                    "id": "550e8400-e29b-41d4-a716-446655440000",
-                    "email": "john.doe@example.com",
-                    "username": "johndoe123",
-                    "is_active": True,
-                    "is_verified": False,
-                    "created_at": "2025-10-07T10:30:00",
-                    "updated_at": "2025-10-07T10:30:00",
-                }
+                "user_id": "550e8400-e29b-41d4-a716-446655440000",
+                "email": "john.doe@example.com",
+                "message": "Registration successful. Please check your email to verify your account.",
             }
         }
 
@@ -325,5 +329,233 @@ class LoginResponse(BaseModel):
                     "token_type": "bearer",
                     "expires_in": 1800,
                 },
+            }
+        }
+
+
+class LogoutResponse(BaseModel):
+    """Response schema returned after successful user logout.
+
+    Confirms logout operation completed successfully. Client should discard
+    all stored authentication tokens upon receiving this response.
+
+    Attributes:
+        message: Confirmation message for successful logout.
+        logged_out_at: Timestamp when logout was processed.
+    """
+
+    message: str = Field(..., description="Logout confirmation message")
+    logged_out_at: datetime = Field(..., description="Logout timestamp")
+
+    class Config:
+        """Pydantic model configuration."""
+
+        json_schema_extra: ClassVar[dict] = {
+            "example": {
+                "message": "Successfully logged out. Please discard your authentication tokens.",
+                "logged_out_at": "2025-10-07T10:30:00",
+            }
+        }
+
+
+class LogoutRequest(BaseModel):
+    """Request schema for user logout endpoint.
+
+    Contains refresh token to revoke during logout. This enables single-device
+    logout by revoking only the specific refresh token.
+
+    Attributes:
+        refresh_token: Refresh token to revoke during logout.
+    """
+
+    refresh_token: str = Field(
+        ...,
+        description="Refresh token to revoke",
+        examples=["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."],
+    )
+
+    class Config:
+        """Pydantic model configuration."""
+
+        json_schema_extra: ClassVar[dict] = {
+            "example": {
+                "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+            }
+        }
+
+
+class RefreshTokenRequest(BaseModel):
+    """Request schema for refreshing access token.
+
+    Contains the refresh token used to obtain a new access token when the
+    current access token expires.
+
+    Attributes:
+        refresh_token: Valid refresh token from previous login/refresh.
+    """
+
+    refresh_token: str = Field(
+        ...,
+        description="Valid refresh token",
+        examples=["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."],
+    )
+
+    class Config:
+        """Pydantic model configuration."""
+
+        json_schema_extra: ClassVar[dict] = {
+            "example": {
+                "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+            }
+        }
+
+
+class RefreshTokenResponse(BaseModel):
+    """Response schema after refreshing tokens.
+
+    Contains new access and refresh tokens. The old refresh token is revoked
+    (token rotation) and a new one is issued for security.
+
+    Attributes:
+        access_token: New JWT access token.
+        refresh_token: New JWT refresh token (rotated).
+        token_type: Type of token (always "bearer").
+        expires_in: Access token expiration time in seconds.
+    """
+
+    access_token: str = Field(..., description="New JWT access token")
+    refresh_token: str = Field(..., description="New JWT refresh token (rotated)")
+    token_type: str = Field(default="bearer", description="Token type")
+    expires_in: int = Field(..., description="Token expiration time in seconds")
+
+    class Config:
+        """Pydantic model configuration."""
+
+        json_schema_extra: ClassVar[dict] = {
+            "example": {
+                "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                "token_type": "bearer",
+                "expires_in": 900,
+            }
+        }
+
+
+class DeviceSession(BaseModel):
+    """Schema for active device/session information.
+
+    Represents an active user session with device and usage information.
+    Used to display list of active sessions to users.
+
+    Attributes:
+        id: Session/token unique identifier.
+        device_info: User-Agent string identifying the device/browser.
+        ip_address: IP address where session was created (optional).
+        last_used_at: Timestamp of last token refresh.
+        created_at: Timestamp when session was created.
+    """
+
+    id: UUID = Field(..., description="Session unique identifier")
+    device_info: str = Field(..., description="User-Agent string")
+    ip_address: str | None = Field(None, description="IP address (optional)")
+    last_used_at: datetime | None = Field(None, description="Last used timestamp")
+    created_at: datetime = Field(..., description="Session creation timestamp")
+
+    class Config:
+        """Pydantic model configuration."""
+
+        from_attributes = True
+        json_schema_extra: ClassVar[dict] = {
+            "example": {
+                "id": "550e8400-e29b-41d4-a716-446655440001",
+                "device_info": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                "ip_address": "192.168.1.100",
+                "last_used_at": "2025-10-07T12:00:00",
+                "created_at": "2025-10-07T10:30:00",
+            }
+        }
+
+
+class ActiveSessionsResponse(BaseModel):
+    """Response schema for active sessions list.
+
+    Contains list of all active sessions/devices for the authenticated user.
+
+    Attributes:
+        sessions: List of active device sessions.
+        total: Total number of active sessions.
+    """
+
+    sessions: list[DeviceSession] = Field(..., description="List of active sessions")
+    total: int = Field(..., description="Total number of active sessions")
+
+    class Config:
+        """Pydantic model configuration."""
+
+        json_schema_extra: ClassVar[dict] = {
+            "example": {
+                "sessions": [
+                    {
+                        "device_info": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                        "ip_address": "192.168.1.100",
+                        "last_used_at": "2025-10-07T12:00:00",
+                        "created_at": "2025-10-07T10:30:00",
+                    }
+                ],
+                "total": 1,
+            }
+        }
+
+
+class LogoutAllResponse(BaseModel):
+    """Response schema after logging out from all devices.
+
+    Confirms all user sessions have been terminated.
+
+    Attributes:
+        message: Confirmation message.
+        sessions_revoked: Number of sessions that were revoked.
+        logged_out_at: Timestamp when logout was processed.
+    """
+
+    message: str = Field(..., description="Logout confirmation message")
+    sessions_revoked: int = Field(..., description="Number of sessions revoked")
+    logged_out_at: datetime = Field(..., description="Logout timestamp")
+
+    class Config:
+        """Pydantic model configuration."""
+
+        json_schema_extra: ClassVar[dict] = {
+            "example": {
+                "message": "Successfully logged out from all devices.",
+                "sessions_revoked": 3,
+                "logged_out_at": "2025-10-07T12:00:00",
+            }
+        }
+
+
+class RevokeSessionResponse(BaseModel):
+    """Response schema after revoking a specific session.
+
+    Confirms a specific session has been terminated.
+
+    Attributes:
+        message: Confirmation message.
+        session_id: ID of the session that was revoked.
+        revoked_at: Timestamp when revocation was processed.
+    """
+
+    message: str = Field(..., description="Revocation confirmation message")
+    session_id: UUID = Field(..., description="ID of revoked session")
+    revoked_at: datetime = Field(..., description="Revocation timestamp")
+
+    class Config:
+        """Pydantic model configuration."""
+
+        json_schema_extra: ClassVar[dict] = {
+            "example": {
+                "message": "Session revoked successfully.",
+                "session_id": "550e8400-e29b-41d4-a716-446655440001",
+                "revoked_at": "2025-10-07T12:00:00",
             }
         }

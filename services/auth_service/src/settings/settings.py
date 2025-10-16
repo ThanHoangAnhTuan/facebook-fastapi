@@ -8,6 +8,8 @@ from core.config import (
 
 from .auth import AuthSettings
 from .database import DatabaseSettings
+from .redis import RedisSettings
+from .security import SecuritySettings
 
 
 class ServiceSettings(BaseServiceSettings):
@@ -16,6 +18,8 @@ class ServiceSettings(BaseServiceSettings):
     opentelemetry: OpenTelemetrySettings = Field(default_factory=OpenTelemetrySettings)
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     auth: AuthSettings = Field(default_factory=AuthSettings)
+    security: SecuritySettings = Field(default_factory=SecuritySettings)
+    redis: RedisSettings = Field(default_factory=RedisSettings)
 
     model_config = SettingsConfigDict(
         env_file_encoding="utf-8",

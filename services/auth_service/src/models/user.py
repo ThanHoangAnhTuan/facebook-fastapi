@@ -40,6 +40,11 @@ class User(SQLModel, table=True):
         updated_at: Last update timestamp
         is_active: Whether the account is active
         is_verified: Whether the email has been verified
+        failed_attempts: Number of consecutive failed login attempts
+        locked_until: Timestamp when account lockout expires (None if not locked)
+        last_failed_login_at: Timestamp of last failed login attempt
+        last_login_at: Timestamp of last successful login
+        last_login_ip: IP address of last successful login
     """
 
     __tablename__ = "users"
@@ -69,6 +74,27 @@ class User(SQLModel, table=True):
     )
     is_active: bool = Field(default=True)
     is_verified: bool = Field(default=False)
+
+    # Failed login tracking for security
+    failed_attempts: int = Field(default=0)
+    locked_until: datetime | None = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), nullable=True),
+    )
+    last_failed_login_at: datetime | None = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), nullable=True),
+    )
+
+    # Login tracking
+    last_login_at: datetime | None = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), nullable=True),
+    )
+    last_login_ip: str | None = Field(
+        default=None,
+        sa_column=Column(String(45), nullable=True),  # IPv6 max length
+    )
 
     class Config:
         """Pydantic configuration"""
